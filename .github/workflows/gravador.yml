@@ -44,17 +44,17 @@ jobs:
       - name: Gravar Video da Live
         run: |
           echo "Checando se o canal snopey esta ao vivo..."
-          DATA=$(date +%d-%m-%Y)
+          DATA=$(date +%d-%m-%Y_%H-%M)
           
           # 1. Checa a Twitch primeiro
           if streamlink twitch.tv/snopey best --stream-url > /dev/null 2>&1; then
             echo "Canal online na Twitch! Iniciando gravacao..."
-            timeout -s INT 320m streamlink twitch.tv/snopey best --twitch-disable-hosting --twitch-low-latency -o "live_twitch_${DATA}.mp4" || true
+            timeout -s INT 260m streamlink twitch.tv/snopey best --twitch-disable-hosting --twitch-low-latency -o "live_twitch_${DATA}.mp4" || true
 
           # 2. Se nao estiver na Twitch, checa a Kick
           elif streamlink kick.com/snopey best --stream-url > /dev/null 2>&1; then
             echo "Canal online na Kick! Iniciando gravacao..."
-            timeout -s INT 320m streamlink kick.com/snopey best -o "live_kick_${DATA}.mp4" || true
+            timeout -s INT 260m streamlink kick.com/snopey best -o "live_kick_${DATA}.mp4" || true
 
           else
             echo "Canal offline na Twitch e na Kick. Nenhuma gravacao iniciada."
@@ -65,7 +65,16 @@ jobs:
         run: |
           if ls *.mp4 1> /dev/null 2>&1; then
             echo "Enviando video para o Google Drive..."
-            rclone copy . gdrive01:Lives_Gravadas --include "*.mp4" --drive-chunk-size 128M --drive-pacer-min-sleep 1000ms --tpslimit 1 --retries 10 --low-level-retries 20 -v
+            rclone copy . gdrive01:Lives_Gravadas \
+              --include "*.mp4" \
+              --drive-chunk-size 256M \
+              --bwlimit 25M \
+              --tpslimit 1 \
+              --user-agent "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" \
+              --retries 10 \
+              --retries-sleep 30s \
+              --low-level-retries 20 \
+              -v
             rm -f *.mp4
           else
             echo "Nenhum arquivo para enviar."
