@@ -28,18 +28,8 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Instalar Dependencias (Streamlink e Rclone)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y rclone
-          pip install --upgrade streamlink
-
-      - name: Configurar o Google Drive (Rclone)
-        run: |
-          mkdir -p ~/.config/rclone
-          cat << 'EOF' > ~/.config/rclone/rclone.conf
-          ${{ secrets.RCLONE_CONFIG_DATA }}
-          EOF
+      - name: Instalar Dependencias (Streamlink)
+        run: pip install --upgrade streamlink
 
       - name: Gravar Video da Live
         run: |
@@ -60,22 +50,27 @@ jobs:
             echo "Canal offline na Twitch e na Kick. Nenhuma gravacao iniciada."
           fi
 
-      - name: Enviar Video para o Google Drive
+      - name: Dividir Video se passar de 9.5GB
         if: always()
         run: |
           if ls *.mp4 1> /dev/null 2>&1; then
-            echo "Enviando video para o Google Drive..."
-            rclone copy . gdrive01:Lives_Gravadas \
-              --include "*.mp4" \
-              --drive-chunk-size 256M \
-              --bwlimit 25M \
-              --tpslimit 1 \
-              --user-agent "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" \
-              --retries 10 \
-              --retries-sleep 30s \
-              --low-level-retries 20 \
-              -v
-            rm -f *.mp4
-          else
-            echo "Nenhum arquivo para enviar."
+            for f in *.mp4; do
+              TAMANHO=$(stat -c%s "$f")
+              if [ "$TAMANHO" -gt 9500000000 ]; then
+                echo "Arquivo maior que 9.5GB, dividindo em partes..."
+                split -b 8G -d --additional-suffix=.part "$f" "${f}_"
+                rm -f "$f"
+              fi
+            done
           fi
+
+      - name: Salvar Video no GitHub (Artifact)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gravacao-live-${{ github.run_id }}
+          path: |
+            *.mp4
+            *.part
+          retention-days: 7
+          if-no-files-found: ignore
