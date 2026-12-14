@@ -14,8 +14,8 @@ NICK = "justinfan12345"  # Login anônimo do IRC
 CHANNEL = "#snopey"      # Canal a ser gravado (com #)
 STREAMER_NAME = CHANNEL.replace("#", "")
 
-# Limite máximo de segurança em segundos (4h25m = 15900s)
-TEMPO_LIMITE_MAXIMO = 15900
+# Limite máximo de segurança em segundos (5h25m = 19500s)
+TEMPO_LIMITE_MAXIMO = 19500
 
 rodando = True
 
