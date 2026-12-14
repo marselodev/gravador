@@ -71,14 +71,22 @@ jobs:
             done
           fi
 
-      - name: Salvar Video e Chat no GitHub (Artifact)
+      - name: Salvar Video no GitHub (Artifact)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: live-completa-${{ github.run_id }}
+          name: video-live-${{ github.run_id }}
           path: |
             *.mp4
             *.part
-            chat_*.json
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Salvar Chat no GitHub (Artifact)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chat-live-${{ github.run_id }}
+          path: chat_*.json
           retention-days: 7
           if-no-files-found: ignore
