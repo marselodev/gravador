@@ -31,14 +31,27 @@ jobs:
       - name: Instalar Dependencias (Streamlink)
         run: pip install --upgrade streamlink
 
-      - name: Gravar Video e Chat da Live
+      - name: Pausar Cronjobs se Live Online e Gravar Video e Chat
+        env:
+          CRONJOB_API_KEY: ${{ secrets.CRONJOB_API_KEY }}
         run: |
           echo "Checando se o canal snopey esta ao vivo..."
           DATA=$(date +%d-%m-%Y_%H-%M)
 
+          pausar_crons() {
+            for ID in 9118965 9120020; do
+              curl -s -X PATCH "https://api.cron-job.org/jobs/$ID" \
+                -H "Authorization: Bearer $CRONJOB_API_KEY" \
+                -H "Content-Type: application/json" \
+                -d '{"job":{"enabled":false}}' > /dev/null
+            done
+            echo "Cronjobs pausados durante a gravacao!"
+          }
+
           # 1. Checa a Twitch primeiro
           if streamlink twitch.tv/snopey best --stream-url > /dev/null 2>&1; then
-            echo "Canal online na Twitch! Iniciando gravacao de video e chat..."
+            echo "Canal online na Twitch! Pausando crons e iniciando gravacao..."
+            pausar_crons
             python chat.py &
             CHAT_PID=$!
 
@@ -50,7 +63,8 @@ jobs:
 
           # 2. Se nao estiver na Twitch, checa a Kick
           elif streamlink kick.com/snopey best --stream-url > /dev/null 2>&1; then
-            echo "Canal online na Kick! Iniciando gravacao..."
+            echo "Canal online na Kick! Pausando crons e iniciando gravacao..."
+            pausar_crons
             timeout -s INT 320m streamlink kick.com/snopey best -o "live_kick_${DATA}.mp4" || true
 
           else
@@ -90,3 +104,16 @@ jobs:
           path: chat_*.json
           retention-days: 7
           if-no-files-found: ignore
+
+      - name: Reativar Cronjobs ao Finalizar
+        if: always()
+        env:
+          CRONJOB_API_KEY: ${{ secrets.CRONJOB_API_KEY }}
+        run: |
+          for ID in 9118965 9120020; do
+            curl -s -X PATCH "https://api.cron-job.org/jobs/$ID" \
+              -H "Authorization: Bearer $CRONJOB_API_KEY" \
+              -H "Content-Type: application/json" \
+              -d '{"job":{"enabled":true}}' > /dev/null
+          done
+          echo "Cronjobs reativados com sucesso!"
