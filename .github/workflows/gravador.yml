@@ -1,4 +1,5 @@
 name: Gravador
+run-name: Gravador
 
 on:
   workflow_dispatch:
