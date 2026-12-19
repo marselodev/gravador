@@ -1,10 +1,9 @@
 name: Gravador
 
 on:
-  schedule:
-    # Roda a cada 15 minutos, entre 14:00 e 22:59 (Horário de Brasília)
-    - cron: '*/15 17-23,0-1 * * *'
   workflow_dispatch:
+  repository_dispatch:
+    types: [verificar-live]
 
 # Evita que o GitHub abra duas gravações ao mesmo tempo
 concurrency:
@@ -35,15 +34,15 @@ jobs:
         run: |
           echo "Checando se o canal snopey esta ao vivo..."
           DATA=$(date +%d-%m-%Y_%H-%M)
-          
+
           # 1. Checa a Twitch primeiro
           if streamlink twitch.tv/snopey best --stream-url > /dev/null 2>&1; then
             echo "Canal online na Twitch! Iniciando gravacao de video e chat..."
-            python gravador3.py &
+            python chat.py &
             CHAT_PID=$!
-            
+
             timeout -s INT 320m streamlink twitch.tv/snopey best --twitch-disable-hosting --twitch-low-latency -o "live_twitch_${DATA}.mp4" || true
-            
+
             # Encerra o script do chat com seguranca para salvar o .json
             kill -INT $CHAT_PID 2>/dev/null || true
             wait $CHAT_PID 2>/dev/null || true
