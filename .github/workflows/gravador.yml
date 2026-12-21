@@ -36,7 +36,6 @@ jobs:
           CRONJOB_API_KEY: ${{ secrets.CRONJOB_API_KEY }}
         run: |
           echo "Checando se o canal snopey esta ao vivo..."
-          DATA=$(date +%d-%m-%Y_%H-%M)
 
           pausar_crons() {
             for ID in 9118965 9120020; do
@@ -55,7 +54,21 @@ jobs:
             python chat.py &
             CHAT_PID=$!
 
-            timeout -s INT 320m streamlink twitch.tv/snopey best --twitch-disable-hosting --twitch-low-latency -o "live_twitch_${DATA}.mp4" || true
+            PARTE=1
+            while streamlink twitch.tv/snopey best --stream-url > /dev/null 2>&1; do
+              DATA_PARTE=$(date +%d-%m-%Y_%H-%M)
+              echo "Gravando parte $PARTE da live na Twitch..."
+              timeout -s INT 320m streamlink twitch.tv/snopey best \
+                --twitch-disable-hosting \
+                --twitch-low-latency \
+                --retry-streams 10 \
+                --retry-max 5 \
+                -o "live_twitch_${DATA_PARTE}_p${PARTE}.mp4" || true
+
+              PARTE=$((PARTE + 1))
+              echo "Stream interrompido. Aguardando 15s para checar se a live voltou..."
+              sleep 15
+            done
 
             # Encerra o script do chat com seguranca para salvar o .json
             kill -INT $CHAT_PID 2>/dev/null || true
@@ -65,7 +78,20 @@ jobs:
           elif streamlink kick.com/snopey best --stream-url > /dev/null 2>&1; then
             echo "Canal online na Kick! Pausando crons e iniciando gravacao..."
             pausar_crons
-            timeout -s INT 320m streamlink kick.com/snopey best -o "live_kick_${DATA}.mp4" || true
+
+            PARTE=1
+            while streamlink kick.com/snopey best --stream-url > /dev/null 2>&1; do
+              DATA_PARTE=$(date +%d-%m-%Y_%H-%M)
+              echo "Gravando parte $PARTE da live na Kick..."
+              timeout -s INT 320m streamlink kick.com/snopey best \
+                --retry-streams 10 \
+                --retry-max 5 \
+                -o "live_kick_${DATA_PARTE}_p${PARTE}.mp4" || true
+
+              PARTE=$((PARTE + 1))
+              echo "Stream interrompido. Aguardando 15s para checar se a live voltou..."
+              sleep 15
+            done
 
           else
             echo "Canal offline na Twitch e na Kick. Nenhuma gravacao iniciada."
